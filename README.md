@@ -91,3 +91,8 @@ The output is byte-identical to `rom/CHESS.MOD`.
 - The board is held in registers R40–R140 on a width-9 layout.
 - The search is negamax alpha-beta, with captures ordered first at interior nodes.
 - The evaluation is material plus a centrality table at R183–R253.
+
+## Acknowledgements
+
+- [python-chess](https://github.com/niklasf/python-chess) (GPL-3.0) refereed the test games. It checked that every move was legal and detected mate, stalemate and draws. It is a test dependency only and is not part of the ROM.
+- No external engine (e.g. Stockfish) was used. All Elo figures come from matches between the two DM41X programs themselves.
