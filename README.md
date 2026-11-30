@@ -33,7 +33,7 @@ Castling is entered as the king's move (`5171` = O-O). En passant is supported. 
 
 ### Matches played
 
-There were 372 games in total, all computer against computer. Each pairing played both colours from the same short random openings (4 random plies). The M-code games used `test/ref.py` (in ChessDM41X-Nut-mcode), which plays exactly the same moves as the ROM. The RPN games ran in the FOCAL simulator (`tools/hp41.py`). On a real DM41X the moves are identical; only the time per move differs.
+There were 372 games between the two programs, plus 90 against Stockfish (see below). Each pairing played both colours from the same short random openings (4 random plies). The M-code games used `test/ref.py` (in ChessDM41X-Nut-mcode), which plays exactly the same moves as the ROM. The RPN games ran in the FOCAL simulator (`tools/hp41.py`). On a real DM41X the moves are identical; only the time per move differs.
 
 | Player 1 | Player 2 | Games | Points (P1) | Score | Elo diff |
 |---|---|---|---|---|---|
@@ -53,17 +53,37 @@ There were 372 games in total, all computer against computer. Each pairing playe
 
 ### Rating ladder
 
-| Level | M-code relative Elo | RPN relative Elo | M-code est. Elo | RPN est. Elo | M-code time/move | RPN time/move |
+| Level | M-code relative Elo | RPN relative Elo | M-code Elo | RPN Elo | M-code time/move | RPN time/move |
 |---|---|---|---|---|---|---|
-| 1 | 0 | ≈ −10 | ~800 | ~800 | 0.3 s | 11 s |
-| 2 | +300 | ≈ +370 | ~1000 | ~1100 | 1.5 s | 80 s |
-| 3 | +660 | ≈ +720 | ~1200 | ~1250 | 9 s (max ~44 s) | ~12 min |
-| 4 | +830 | – | ~1300 | – | 95 s (max ~265 s) | – |
+| 1 | 0 | ≈ −10 | ~320 ± 110 | ~320 ± 110 | 0.3 s | 11 s |
+| 2 | +300 | ≈ +370 | ~610 ± 100 | ~680 ± 100 | 1.5 s | 80 s |
+| 3 | +660 | ≈ +720 | ~1010 ± 70 | ~1070 ± 75 | 9 s (max ~44 s) | ~12 min |
+| 4 | +830 | – | ~1210 ± 70 | – | 95 s (max ~265 s) | – |
 
 - *Relative Elo* is measured from the matches above, with M-code level 1 set to 0.
-- *Estimated Elo* is a rough guess (±200 or more). It was not calibrated against a rated opponent, and self-play tends to stretch the gaps between levels.
+- *Elo* is a combined fit of all 462 games, anchored to Stockfish at `UCI_Elo` 1320 (see below). ± is one standard error.
 - *Times* are averages measured on the DM41X in FAST mode. Real-HP-41 times are about 50× longer.
-- At the same level the RPN version plays slightly better. Given equal thinking time, though, the M-code version is far stronger: level 4 thinks about as long as RPN level 2 and is about 450 Elo better.
+- At the same level the RPN version plays slightly better. Given equal thinking time, though, the M-code version is far stronger: level 4 thinks about as long as RPN level 2 and is about 500 Elo better.
+
+### Stockfish calibration
+
+Stockfish 16 played with `UCI_LimitStrength` on and `UCI_Elo` set to 1320, its lowest setting, at 0.1 s per move. Each match used 10 random openings, with each opening played once with each colour.
+
+| DM41X program | Games | W / D / L | Score | Performance |
+|---|---|---|---|---|
+| M-code L4 | 20 | 6 / 3 / 11 | 37.5 % | ~1230 |
+| M-code L3 | 20 | 2 / 2 / 16 | 15.0 % | ~1020 |
+| RPN L3 | 20 | 0 / 6 / 14 | 15.0 % | ~1020 |
+| M-code L2 | 20 | 0 / 1 / 19 | 2.5 % | ~680 (very uncertain) |
+| M-code L1 | 10 | 0 / 0 / 10 | 0 % | – |
+
+The final figures in the ladder come from a single maximum-likelihood fit of all 462 games. Some caveats:
+
+- Stockfish's `UCI_Elo` is calibrated against other engines (CCRL-style ratings), not against human FIDE ratings.
+- 1320 is the lowest setting, so levels 1–2 are mostly placed by the self-play results and are much less certain.
+- Stockfish played at a much faster time per move than it was calibrated at.
+
+In short: level 4 is roughly comparable to a 1200-rated engine, and levels 1–2 are beginner strength.
 
 ## Repository layout
 
@@ -95,4 +115,4 @@ The output is byte-identical to `rom/CHESS.MOD`.
 ## Acknowledgements
 
 - [python-chess](https://github.com/niklasf/python-chess) (GPL-3.0) refereed the test games. It checked that every move was legal and detected mate, stalemate and draws. It is a test dependency only and is not part of the ROM.
-- No external engine (e.g. Stockfish) was used. All Elo figures come from matches between the two DM41X programs themselves.
+- [Stockfish](https://stockfishchess.org) 16 (GPL-3.0), at reduced strength, was the rated opponent used to anchor the Elo figures. It was used for testing only and is not part of the ROM.
