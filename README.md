@@ -2,6 +2,10 @@
 
 A chess program for the SwissMicros **DM41X** (and other HP-41CX-compatible systems), written in **HP-41 RPN (FOCAL)** and packaged as a ROM module (`.mod`). Because it runs from ROM, it does not use any program memory.
 
+![Example game](docs/example-game.gif)
+
+*Example game: RPN level 3 (White) vs RPN level 2 (Black): the first 35 moves. The panel shows each move as it would be keyed on the DM41X.*
+
 ## Install
 
 1. Copy `rom/CHESS.MOD` to the DM41X (USB disk, `MOD` folder).
@@ -25,15 +29,41 @@ Castling is entered as the king's move (`5171` = O-O). En passant is supported. 
 | 2 | ~80 s |
 | 3 | ~12 min |
 
-## Strength
+## Strength and timings
 
-These figures come from 372 computer-vs-computer games against this program and the M-code version ([ChessDM41X-Nut-mcode](https://github.com/rudibr/ChessDM41X-Nut-mcode)). The relative figures were measured; the absolute Elo is a rough estimate (±200 or more) and was not calibrated against a rated opponent.
+### Matches played
 
-| Level | Relative Elo (M-code L1 = 0) | Estimated Elo |
-|---|---|---|
-| 1 | ≈ −10 | ~800 |
-| 2 | ≈ +370 | ~1100 |
-| 3 | ≈ +720 | ~1250 |
+There were 372 games in total, all computer against computer. Each pairing played both colours from the same short random openings (4 random plies). The M-code games used `test/ref.py` (in ChessDM41X-Nut-mcode), which plays exactly the same moves as the ROM. The RPN games ran in the FOCAL simulator (`tools/hp41.py`). On a real DM41X the moves are identical; only the time per move differs.
+
+| Player 1 | Player 2 | Games | Points (P1) | Score | Elo diff |
+|---|---|---|---|---|---|
+| M-code L1 | Random mover | 60 | 30.5 | 50.8 % | (n/a¹) |
+| M-code L2 | M-code L1 | 60 | 51.0 | 85.0 % | +301 |
+| RPN L1 | M-code L1 | 60 | 29.0 | 48.3 % | −12 |
+| RPN L2 | M-code L2 | 50 | 32.0 | 64.0 % | +100 |
+| RPN L2 | RPN L1 | 50 | 44.0 | 88.0 % | +346 |
+| M-code L3 | M-code L2 | 40 | 35.5 | 88.8 % | +359 |
+| M-code L4 | M-code L3 | 20 | 14.5 | 72.5 % | +168 |
+| RPN L3 | M-code L3 | 16 | 9.0 | 56.3 % | +44 |
+| RPN L3 | RPN L2 | 16 | 15.5 | 96.9 % | +597² |
+| **Total** | | **372** | | | |
+
+¹ Level 1 wins nearly all the material against a random mover but often cannot force mate, so most of those games end as draws by repetition.
+² The sample is small, so this difference is overstated.
+
+### Rating ladder
+
+| Level | M-code relative Elo | RPN relative Elo | M-code est. Elo | RPN est. Elo | M-code time/move | RPN time/move |
+|---|---|---|---|---|---|---|
+| 1 | 0 | ≈ −10 | ~800 | ~800 | 0.3 s | 11 s |
+| 2 | +300 | ≈ +370 | ~1000 | ~1100 | 1.5 s | 80 s |
+| 3 | +660 | ≈ +720 | ~1200 | ~1250 | 9 s (max ~44 s) | ~12 min |
+| 4 | +830 | – | ~1300 | – | 95 s (max ~265 s) | – |
+
+- *Relative Elo* is measured from the matches above, with M-code level 1 set to 0.
+- *Estimated Elo* is a rough guess (±200 or more). It was not calibrated against a rated opponent, and self-play tends to stretch the gaps between levels.
+- *Times* are averages measured on the DM41X in FAST mode. Real-HP-41 times are about 50× longer.
+- At the same level the RPN version plays slightly better. Given equal thinking time, though, the M-code version is far stronger: level 4 thinks about as long as RPN level 2 and is about 450 Elo better.
 
 ## Repository layout
 
