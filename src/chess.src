@@ -1,0 +1,1336 @@
+; ============================================================
+; CHESS for HP-41CX / DM41X   (FOCAL)
+; Registers:
+;  R00-R03 temps        R04 SM side to move (+1 W, -1 B)
+;  R05 SC score (white POV)  R06 KW  R07 KB king squares
+;  R08 EP en-passant target square (0 = none)
+;  R09-R27 node block (saved per ply):
+;   R09 GS from-square  R10 GK gen state label  R11 GD dir ptr
+;   R12 GE label after dirs  R13 GT ray square  R14 BEST
+;   R15 ALPHA  R16 BETA  R17 LEGAL  R18 INCHK  R19 (spare)
+;   R20 TO  R21 CAP  R22 PIECE  R23-R27 saved R04-R08
+;  R28 ply  R29 depth  R30 computer side  R31/R32 best from/to
+;  R33 score temp  R34-R39 ATT temps  R19 level (outside block use)
+;  R40-R140 board: square q = 40 + 9*rank + file
+;     sentinels (|v|>=7) on the border hold tables:
+;     R40-R47 knight offsets, R49.. material (every 9th)
+;     R125-R132 king/queen directions, R133-R140 knight guards
+;  R141-R178 two search frames of 19 registers
+; Pieces: P1 N2 B3 R4 Q5 K6, black negative,
+;         unmoved rook 4.1, unmoved king 6.1 (castling rights)
+; ============================================================
+LBL "CHESS"
+254
+PSIZE
+FIX 0
+CF 29
+CF 21
+40.14
+STO 00
+LBL 01
+7
+STO IND 00
+ISG 00
+GTO 01
+50.12
+STO 00
+LBL 02
+RCL 00
+INT
+40
+-
+9
+MOD
+X=0?
+GTO 03
+0
+STO IND 00
+LBL 03
+ISG 00
+GTO 02
+1.008
+STO 00
+LBL 04
+42356324
+8
+RCL 00
+INT
+-
+10^X
+/
+INT
+10
+MOD
+RCL 00
+INT
+49
++
+X<>Y
+STO IND Y
+CHS
+RCL 00
+INT
+112
++
+X<>Y
+STO IND Y
+1
+RCL 00
+INT
+58
++
+X<>Y
+STO IND Y
+CHS
+RCL 00
+INT
+103
++
+X<>Y
+STO IND Y
+ISG 00
+GTO 04
+4.1
+STO 50
+STO 57
+6.1
+STO 54
+-4.1
+113
+X<>Y
+STO IND Y
+120
+X<>Y
+STO IND Y
+-6.1
+117
+X<>Y
+STO IND Y
+40.999
+STO 00
+19
+XEQ 05
+17
+XEQ 05
+11
+XEQ 05
+-7
+XEQ 05
+125.999
+STO 00
+8
+XEQ 05
+10
+XEQ 05
+9
+XEQ 05
+1
+XEQ 05
+9
+XEQ 05
+9
+XEQ 05
+1
+XEQ 05
+1
+XEQ 05
+100.03
+STO 49
+300.05
+STO 58
+310.03
+STO 67
+500.01
+STO 76
+900.01
+STO 85
+50.12
+STO 00
+LBL 06
+RCL 00
+INT
+41
+-
+STO 02
+9
+/
+INT
+STO 03
+9
+*
+ST- 02
+RCL 02
+ST+ X
+7
+-
+ABS
+RCL 03
+ST+ X
+9
+-
+ABS
++
+7
+X<>Y
+-
+RCL 00
+INT
+133
++
+X<>Y
+STO IND Y
+ISG 00
+GTO 06
+"SIDE 1=W 2=B"
+PROMPT
+1.5
+-
+SIGN
+STO 30
+"LEVEL 1-3"
+PROMPT
+3
+X>Y?
+X<>Y
+1
+X<Y?
+X<>Y
+INT
+10
++
+STO 48
+1
+STO 04
+0
+STO 05
+STO 08
+54
+STO 06
+117
+STO 07
+"YOUR MOVE"
+; ---------------- game loop ----------------
+LBL 91
+RCL 04
+RCL 30
+X=Y?
+GTO 12
+1
+STO 29
+-30000
+STO 15
+STO 16
+XEQ 60
+RCL 17
+X=0?
+GTO 15
+LBL 92
+PROMPT
+STO 03
+100
+X>Y?
+GTO 17
+RCL 03
+100
+/
+INT
+XEQ 84
+STO 31
+RCL 03
+100
+MOD
+XEQ 84
+STO 32
+0
+STO 39
+XEQ 58
+LBL 13
+XEQ 20
+FC? 01
+GTO 14
+RCL 09
+RCL 31
+X#Y?
+GTO 13
+RCL 20
+RCL 32
+X#Y?
+GTO 13
+XEQ 70
+XEQ 90
+FC? 02
+GTO 91
+XEQ 75
+LBL 14
+"ILLEGAL"
+TONE 5
+GTO 92
+LBL 12
+"THINKING"
+AVIEW
+RCL 48
+10
+-
+STO 29
+-30000
+STO 15
+30000
+STO 16
+XEQ 60
+RCL 17
+X=0?
+GTO 16
+RCL 31
+STO 09
+RCL 32
+STO 20
+XEQ 70
+"ME "
+RCL 31
+XEQ 85
+100
+*
+RCL 32
+XEQ 85
++
+ARCL X
+XEQ 58
+FS? 02
+"|-+"
+GTO 91
+LBL 15
+RCL 18
+X#0?
+"|-MATE"
+X=0?
+"|- DRAW"
+PROMPT
+RTN
+LBL 16
+"STALEMATE"
+RCL 18
+X#0?
+"YOU WIN"
+PROMPT
+RTN
+LBL 17
+CLA
+ARCL 03
+"|-="
+RCL 03
+XEQ 84
+RCL IND X
+STO 01
+X=0?
+GTO 92
+X<0?
+GTO 19
+"|-W"
+GTO 18
+LBL 19
+"|-B"
+LBL 18
+14110354
+17
+RCL 01
+ABS
+INT
+1
+-
+Y^X
+/
+INT
+17
+MOD
+66
++
+XTOA
+GTO 92
+LBL 05
+STO IND 00
+ISG 00
+CHS
+STO IND 00
+ISG 00
+RTN
+; ---------------- move generator ----------------
+; returns F01 set + R09 from, R20 to ; F01 clear = no more
+LBL 20
+GTO IND 10
+LBL 21
+ISG 19
+GTO 46
+GTO 29
+LBL 46
+RCL IND 19
+RCL 04
+*
+X<=0?
+GTO 21
+7
+X<=Y?
+GTO 21
+RCL 19
+INT
+STO 09
+RDN
+RDN
+INT
+21
++
+STO 00
+GTO IND 00
+LBL 29
+RCL 28
+1
+X#Y?
+GTO 30
+2
+STO 28
+49.12
+STO 19
+GTO 21
+LBL 30
+CF 01
+RTN
+LBL 22
+41
+STO 11
+31
+STO 10
+LBL 31
+GTO IND 11
+LBL 23
+40.047
+STO 11
+21
+STO 12
+32
+STO 10
+GTO 32
+LBL 24
+125.128
+GTO 28
+LBL 25
+129.132
+GTO 28
+LBL 26
+125.132
+LBL 28
+STO 11
+21
+STO 12
+RCL 09
+STO 13
+33
+STO 10
+GTO 33
+LBL 27
+125.132
+STO 11
+35
+STO 12
+34
+STO 10
+LBL 34
+RCL IND 11
+RCL 09
++
+XEQ 37
+GTO 38
+LBL 32
+CF 01
+RCL 11
+INT
+93
++
+RCL IND X
+RCL 09
++
+RCL IND X
+ABS
+7
+X<=Y?
+GTO 38
+RCL IND 11
+RCL 09
++
+XEQ 37
+LBL 38
+ISG 11
+GTO 39
+RCL 12
+STO 10
+LBL 39
+FC? 01
+GTO IND 10
+RTN
+LBL 33
+RCL IND 11
+RCL 13
++
+STO 13
+XEQ 37
+FS? 03
+GTO 48
+FS? 01
+RTN
+GTO 33
+LBL 48
+RCL 09
+STO 13
+GTO 38
+; try target X: F01 = move, F03 = square not empty
+LBL 37
+STO 20
+RCL IND X
+SF 01
+CF 03
+X=0?
+GTO 47
+SF 03
+RCL 04
+*
+X>0?
+CF 01
+ABS
+7
+X<=Y?
+CF 01
+RCL 28
+2
+X=Y?
+CF 01
+RTN
+LBL 47
+RCL 28
+1
+X=Y?
+CF 01
+RTN
+; pawn steps
+LBL 41
+43
+STO 11
+RCL 28
+1
+X=Y?
+GTO 43
+RCL 04
+9
+*
+RCL 09
++
+STO 20
+RCL IND X
+X#0?
+GTO 43
+42
+STO 11
+SF 01
+RTN
+LBL 42
+43
+STO 11
+RCL 09
+41
+-
+9
+/
+INT
+4.5
+RCL 04
+2.5
+*
+-
+X#Y?
+GTO 43
+RCL 04
+18
+*
+RCL 09
++
+STO 20
+RCL IND X
+X#0?
+GTO 43
+SF 01
+RTN
+LBL 43
+44
+STO 11
+RCL 28
+2
+X=Y?
+GTO 49
+RCL 04
+9
+*
+RCL 09
++
+1
+-
+XEQ 45
+FS? 01
+RTN
+LBL 44
+21
+STO 10
+RCL 04
+9
+*
+RCL 09
++
+1
++
+XEQ 45
+FS? 01
+RTN
+GTO 21
+LBL 49
+21
+STO 10
+GTO 21
+LBL 45
+STO 20
+CF 01
+RCL 08
+X=Y?
+SF 01
+RCL IND 20
+RCL 04
+*
+X>0?
+RTN
+X=0?
+RTN
+ABS
+7
+X>Y?
+SF 01
+RTN
+; castling
+LBL 35
+21
+STO 10
+RCL 28
+1
+X=Y?
+GTO 21
+RCL IND 09
+RCL 04
+6.1
+*
+X#Y?
+GTO 21
+RCL 18
+X#0?
+GTO 21
+36
+STO 10
+RCL 09
+3
++
+RCL IND X
+RCL 04
+4.1
+*
+X#Y?
+GTO 36
+RCL 09
+1
++
+STO 34
+RCL IND X
+X#0?
+GTO 36
+RCL 09
+2
++
+STO 20
+RCL IND X
+X#0?
+GTO 36
+RCL 04
+CHS
+STO 35
+XEQ 50
+FS? 02
+GTO 36
+RCL 09
+2
++
+STO 20
+SF 01
+RTN
+LBL 36
+21
+STO 10
+RCL 09
+4
+-
+RCL IND X
+RCL 04
+4.1
+*
+X#Y?
+GTO 21
+RCL 09
+3
+-
+RCL IND X
+X#0?
+GTO 21
+RCL 09
+2
+-
+STO 20
+RCL IND X
+X#0?
+GTO 21
+RCL 09
+1
+-
+STO 34
+RCL IND X
+X#0?
+GTO 21
+RCL 04
+CHS
+STO 35
+XEQ 50
+FS? 02
+GTO 21
+RCL 09
+2
+-
+STO 20
+SF 01
+RTN
+; ---------------- attack test ----------------
+; is square R34 attacked by side R35 ? -> F02
+LBL 50
+CF 02
+RCL 34
+RCL 35
+9
+*
+-
+1
+-
+STO 36
+RCL IND 36
+RCL 35
+X=Y?
+GTO 57
+2
+ST+ 36
+RCL IND 36
+RCL 35
+X=Y?
+GTO 57
+40.047
+STO 37
+LBL 51
+RCL 37
+INT
+93
++
+RCL IND X
+RCL 34
++
+RCL IND X
+ABS
+7
+X<=Y?
+GTO 52
+RCL IND 37
+RCL 34
++
+RCL IND X
+RCL 35
+ST+ X
+X=Y?
+GTO 57
+LBL 52
+ISG 37
+GTO 51
+125.132
+STO 37
+LBL 53
+RCL 34
+STO 36
+1
+STO 38
+LBL 54
+RCL IND 37
+ST+ 36
+RCL IND 36
+X#0?
+GTO 55
+STO 38
+GTO 54
+LBL 55
+RCL 35
+*
+INT
+5
+X=Y?
+GTO 57
+X<>Y
+STO 03
+6
+RCL 38
+*
+X=Y?
+GTO 57
+RCL 03
+3
+-
+RCL 37
+INT
+125
+-
+4
+/
+INT
+X=Y?
+GTO 57
+ISG 37
+GTO 53
+RTN
+LBL 57
+SF 02
+RTN
+; ---------------- node init ----------------
+LBL 58
+49.12
+STO 19
+0
+STO 28
+RCL 29
+RCL 39
+-
+1
+X<Y?
+STO 28
+21
+STO 10
+-30000
+STO 14
+0
+STO 17
+6.5
+RCL 04
+2
+/
+-
+RCL IND X
+STO 34
+RCL 04
+CHS
+STO 35
+XEQ 50
+0
+FS? 02
+1
+STO 18
+RTN
+; ---------------- alpha-beta search ----------------
+LBL 60
+0
+STO 39
+LBL 61
+XEQ 58
+LBL 62
+XEQ 20
+FC? 01
+GTO 66
+XEQ 70
+XEQ 90
+FS? 02
+GTO 63
+1
+ST+ 17
+RCL 39
+1
++
+RCL 29
+X#Y?
+GTO 64
+RCL 05
+RCL 04
+*
+CHS
+STO 33
+XEQ 75
+RCL 33
+GTO 67
+LBL 63
+XEQ 75
+GTO 62
+LBL 64
+RCL 39
+20
+*
+141
++
+1E3
+/
+9.00002
++
+REGMOVE
+1
+ST+ 39
+RCL 15
+RCL 16
+CHS
+STO 15
+X<>Y
+CHS
+STO 16
+GTO 61
+LBL 66
+RCL 17
+X=0?
+GTO 68
+RCL 14
+GTO 69
+LBL 68
+RCL 39
+20000
+-
+RCL 18
+*
+LBL 69
+RCL 39
+X=0?
+RTN
+X<>Y
+STO 33
+1
+ST- 39
+RCL 39
+20
+*
+141
++
+.00902
++
+REGMOVE
+XEQ 75
+RCL 33
+CHS
+LBL 67
+STO 33
+RCL 14
+X<Y?
+GTO 86
+GTO 62
+LBL 86
+X<>Y
+STO 14
+RCL 39
+X#0?
+GTO 87
+RCL 09
+STO 31
+RCL 20
+STO 32
+LBL 87
+RCL 33
+RCL 15
+X<Y?
+GTO 88
+GTO 62
+LBL 88
+X<>Y
+STO 15
+RCL 16
+X>Y?
+GTO 62
+GTO 66
+; ---------------- make move R09->R20 ----------------
+LBL 70
+4.023005
+REGMOVE
+RCL IND 20
+STO 21
+X=0?
+GTO 71
+ABS
+INT
+9
+*
+40
++
+RCL IND X
+STO 02
+RCL 20
+133
++
+RCL IND X
+RCL 02
+FRC
+100
+*
+*
+RCL 02
+INT
++
+RCL 21
+SIGN
+*
+ST- 05
+LBL 71
+RCL IND 09
+STO 22
+ABS
+INT
+9
+*
+40
++
+RCL IND X
+FRC
+100
+*
+STO 02
+RCL 20
+133
++
+RCL IND X
+RCL 09
+133
++
+RCL IND X
+X<>Y
+RDN
+-
+RCL 02
+*
+RCL 22
+SIGN
+*
+ST+ 05
+0
+STO 08
+RCL 22
+INT
+STO 01
+ABS
+1
+X#Y?
+GTO 73
+RCL 20
+RCL 09
+-
+9
+/
+RND
+6
+*
+ST+ 05
+RCL 20
+RCL 27
+X#Y?
+GTO 72
+RCL 04
+9
+*
+-
+STO 02
+0
+STO IND 02
+RCL 04
+100
+*
+ST+ 05
+LBL 72
+RCL 20
+RCL 09
+-
+ABS
+18
+X#Y?
+GTO 74
+RCL 20
+RCL 09
++
+2
+/
+STO 08
+LBL 74
+RCL 20
+41
+-
+9
+/
+INT
+4.5
+-
+ABS
+3.5
+X#Y?
+GTO 76
+RCL 04
+5
+*
+STO 01
+160
+*
+ST+ 05
+GTO 76
+LBL 73
+X<>Y
+6
+X#Y?
+GTO 76
+6.5
+RCL 04
+2
+/
+-
+STO 02
+RCL 20
+STO IND 02
+RCL 20
+RCL 09
+-
+STO 02
+ABS
+2
+X#Y?
+GTO 76
+RCL 04
+4
+*
+RCL 02
+2
+/
+RCL 20
+X<>Y
+-
+X<>Y
+STO IND Y
+RCL 02
+.75
+*
+.5
+-
+RCL 20
++
+STO 03
+0
+STO IND 03
+RCL 04
+30
+*
+ST+ 05
+LBL 76
+RCL 01
+STO IND 20
+0
+STO IND 09
+RCL 04
+CHS
+STO 04
+RTN
+; ---------------- unmake ----------------
+LBL 75
+RCL 22
+STO IND 09
+RCL 21
+STO IND 20
+RCL 22
+ABS
+INT
+STO 01
+1
+X#Y?
+GTO 77
+RCL 20
+RCL 27
+X#Y?
+GTO 78
+RCL 23
+9
+*
+-
+RCL 23
+CHS
+STO IND Y
+GTO 78
+LBL 77
+RCL 01
+6
+X#Y?
+GTO 78
+RCL 20
+RCL 09
+-
+STO 02
+ABS
+2
+X#Y?
+GTO 78
+RCL 02
+2
+/
+RCL 20
+X<>Y
+-
+STO 03
+0
+STO IND 03
+RCL 02
+.75
+*
+.5
+-
+RCL 20
++
+STO 03
+RCL 23
+4.1
+*
+STO IND 03
+LBL 78
+23.004005
+REGMOVE
+RTN
+; fr -> square
+LBL 84
+STO 02
+10
+/
+INT
+-89
+*
+RCL 02
+9
+*
++
+40
++
+RTN
+; square -> fr
+LBL 85
+41
+-
+STO 02
+9
+/
+INT
+-89
+*
+RCL 02
+10
+*
++
+10
++
+RTN
+; ---------------- legality after make -> F02 = illegal ----------------
+LBL 90
+CF 02
+6.5
+RCL 04
+2
+/
++
+RCL IND X
+STO 34
+RCL 04
+STO 35
+RCL 18
+X#0?
+GTO 50
+RCL 22
+ABS
+INT
+6
+X=Y?
+GTO 50
+RCL 20
+RCL 27
+X=Y?
+GTO 50
+RCL 09
+41
+-
+9
+/
+INT
+RCL 34
+41
+-
+9
+/
+INT
+-
+STO 36
+9
+*
+RCL 09
+RCL 34
+-
+X<>Y
+-
+STO 37
+RCL 36
+X=0?
+GTO 93
+RCL 37
+X=0?
+GTO 94
+ABS
+RCL 36
+ABS
+X#Y?
+RTN
+3
+STO 03
+RCL 36
+SIGN
+9
+*
+RCL 37
+SIGN
++
+GTO 95
+LBL 93
+4
+STO 03
+RCL 37
+SIGN
+GTO 95
+LBL 94
+4
+STO 03
+RCL 36
+SIGN
+9
+*
+LBL 95
+STO 38
+RCL 34
+STO 36
+LBL 96
+RCL 38
+ST+ 36
+RCL IND 36
+X=0?
+GTO 96
+RCL 35
+*
+INT
+5
+X=Y?
+GTO 57
+X<>Y
+RCL 03
+X=Y?
+GTO 57
+RTN
+END
